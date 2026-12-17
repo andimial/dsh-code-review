@@ -5,7 +5,7 @@ import { HarnessError, createUserMessage } from '@deepseek-ai/dsh-llm';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type {} from '@deepseek-ai/dsh-subagent';
 import { selectTarget } from './selection.js';
-import { runReview, type Outcome } from './runtime.js';
+import { runReview, type Outcome, type ReviewRouteOptions } from './runtime.js';
 import { renderReport } from './report.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -30,12 +30,15 @@ export function renderOutcome(result: Outcome, locale: Locale = 'zh'): string {
     result.fingerprint ? `${t('快照：')}${result.fingerprint}\n${t('基线：')}${result.base}\n${t('目标：')}${result.target}` : '', result.report ? renderReport(result.report, locale) : ''].filter(Boolean).join('\n\n');
 }
 
-export interface Config { reportDirectory?: string; reviewModel?: string }
+export interface Config { reportDirectory?: string; reviewProvider?: string; reviewModel?: string; reviewReasoningEffort?: string }
 /** 命令秒级返回并在后台委派原生子 Agent 执行审查，完成后把报告作为会话消息交付。 */
 export function apply(ctx: Context, config: Config = {}): void {
   const t = (key: Parameters<typeof translate>[1]) => translate(readHostLocale(ctx), key);
   if (config.reportDirectory !== undefined && !isAbsolute(config.reportDirectory)) throw new Error(t('reportDirectory 必须为绝对路径。'));
+  if (config.reviewProvider !== undefined && !config.reviewProvider.trim()) throw new Error(t('reviewProvider 不能为空。'));
   if (config.reviewModel !== undefined && !config.reviewModel.trim()) throw new Error(t('reviewModel 不能为空。'));
+  if (config.reviewReasoningEffort !== undefined && !config.reviewReasoningEffort.trim()) throw new Error(t('reviewReasoningEffort 不能为空。'));
+  if ((config.reviewProvider !== undefined || config.reviewReasoningEffort !== undefined) && config.reviewModel === undefined) throw new Error(t('reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。'));
   const journal = new Journal(config.reportDirectory ?? join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'code-review'));
   const lifetime = new AbortController();
   const active = new Map<string, AbortController>();
@@ -106,7 +109,8 @@ export function apply(ctx: Context, config: Config = {}): void {
         started = true;
         await ctx.sessions.flush(agent.session);
       } catch (error) { throw new Error(`${t('审查启动记录持久化失败：')}${String(error)}${t('；未调用子模型。')}`); }
-      const result = await runReview(ctx, agent, target, combined, undefined, config.reviewModel, locale);
+      const reviewRoute: ReviewRouteOptions = { provider: config.reviewProvider, reasoningEffort: config.reviewReasoningEffort };
+      const result = await runReview(ctx, agent, target, combined, undefined, config.reviewModel, locale, reviewRoute);
       let durable;
       try {
         await journal.write(agent.id, { version: 1, state: 'finished', result }, locale);

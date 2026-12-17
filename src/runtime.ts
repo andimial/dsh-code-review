@@ -12,6 +12,8 @@ import { parseReport, REVIEW_PROMPT, type Report } from './report.js';
 // 旧状态仅为历史报告兼容；新运行不再生成快照、过期或插件自定覆盖判断。
 export type Status = 'no-changes' | 'completed-clean' | 'completed-findings' | 'completed-text' | 'partial' | 'failed' | 'interrupted' | 'invalid-output' | 'stale';
 export interface Outcome { id: string; status: Status; detail: string; fingerprint?: string; base?: string; target?: string; report?: Report; raw?: string }
+/** 审查路由配置：provider 与 reasoningEffort 只随显式配置发送；model 走既有 reviewModel 参数以保持调用兼容。 */
+export interface ReviewRouteOptions { provider?: string; reasoningEffort?: string }
 // 与 Agency 专家一致：角色由 provider 组合，禁止递归召唤专家，权限由宿主委派。
 const delegatedTools = ['summon_expert', 'summon_experts', 'list_experts', 'list_expert_teams', 'get_expert_team', 'summon_expert_team'];
 
@@ -77,7 +79,7 @@ function awaitActivationResult(activation: SubagentActivation, signal: AbortSign
  * 原生 spawn 独立历史；只发送短任务，Git 和代码检查由子 Agent 自行完成。
  * 角色与工具过滤在子 Agent `agent/created` 时恢复；适配 0.2.2-rc.1 嵌套与 0.2.2-rc.2+ 扁平激活入参。
  */
-export async function runReview(ctx: Context, parent: Agent, target: Target, signal: AbortSignal, timeoutMs?: number, reviewModel?: string, locale: Locale = readHostLocale(ctx)): Promise<Outcome> {
+export async function runReview(ctx: Context, parent: Agent, target: Target, signal: AbortSignal, timeoutMs?: number, reviewModel?: string, locale: Locale = readHostLocale(ctx), route: ReviewRouteOptions = {}): Promise<Outcome> {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   const id = randomUUID();
   const combined = timeoutMs === undefined ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
@@ -113,6 +115,12 @@ export async function runReview(ctx: Context, parent: Agent, target: Target, sig
       throw new Error(t('当前宿主缺少原生子 Agent 启动接口，请升级 DeepSeek Harness 后重试。'));
     }
     const childId = SessionId(randomUUID());
+    const agentOptions = {
+      ...(route.provider !== undefined ? { provider: route.provider } : {}),
+      ...(reviewModel ? { model: reviewModel } : {}),
+      ...(route.reasoningEffort !== undefined ? { reasoningEffort: route.reasoningEffort } : {}),
+    };
+    const hasAgentOptions = Object.keys(agentOptions).length > 0;
     const stop = ctx.on('agent/created', ({ agent }) => {
       if (agent.id !== childId) return undefined;
       agent.ctx.systemPrompt.section({
@@ -138,13 +146,13 @@ export async function runReview(ctx: Context, parent: Agent, target: Target, sig
           ? {
               parent,
               prompt: [{ type: 'text', text: prompt }],
-              ...(reviewModel ? { agentOptions: { model: reviewModel } } : {}),
+              ...(hasAgentOptions ? { agentOptions } : {}),
             }
           : {
               request: {
                 parent,
                 prompt: [{ type: 'text', text: prompt }],
-                ...(reviewModel ? { agentOptions: { model: reviewModel } } : {}),
+                ...(hasAgentOptions ? { agentOptions } : {}),
               },
             }),
       } as never);

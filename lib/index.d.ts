@@ -13,7 +13,9 @@ export declare const inject: string[];
 export declare function renderOutcome(result: Outcome, locale?: Locale): string;
 export interface Config {
     reportDirectory?: string;
+    reviewProvider?: string;
     reviewModel?: string;
+    reviewReasoningEffort?: string;
 }
 /** 命令秒级返回并在后台委派原生子 Agent 执行审查，完成后把报告作为会话消息交付。 */
 export declare function apply(ctx: Context, config?: Config): void;

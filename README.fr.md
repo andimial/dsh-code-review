@@ -99,8 +99,12 @@ Tout texte suivant la commande est interprété comme instruction personnalisée
 
 | Paramètre facultatif | Comportement |
 | --- | --- |
-| `reviewModel` | Nom du modèle de revue au sein du même fournisseur ; hérite de la configuration du modèle actif si omis |
+| `reviewProvider` | Fournisseur de modèle de la route de revue ; doit être configuré avec `reviewModel` |
+| `reviewModel` | Nom du modèle de la route de revue ; hérite de la configuration active si omis |
+| `reviewReasoningEffort` | Effort de raisonnement de la route de revue ; doit être configuré avec `reviewModel` |
 | `reportDirectory` | Répertoire absolu d'enregistrement des rapports ; `$DSH_HOME/code-review` par défaut, ou `~/.dsh/code-review` si non défini |
+
+Règles de combinaison : tout omettre → hériter de la configuration active sans envoyer `agentOptions` ; `reviewModel` seul → `{ model }` ; `reviewProvider`+`reviewModel` → `{ provider, model }` ; `reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }` ; les trois → `{ provider, model, reasoningEffort }`. `reviewProvider` seul, `reviewReasoningEffort` seul, ou `reviewProvider`+`reviewReasoningEffort` sans `reviewModel` lève une erreur au chargement du plugin ; une valeur vide pour l'un des trois est également rejetée. Ces réglages ne font que mapper les options natives du sous-agent de l'hôte et passent toujours par le backend spawn de `ctx.subagents.startActivation` ; aucun backend d'exécution ni repli automatique n'est ajouté. Si la route change sans effort explicite, `reasoningEffort` n'est pas envoyé et l'hôte efface la valeur héritée ; il est envoyé lorsqu'il est configuré. Les erreurs de l'hôte pour fournisseur inconnu, modèle inconnu ou effort non pris en charge sont transmises telles quelles au rapport d'échec, sans repli automatique vers le modèle parent.
 
 La langue respecte la préférence `locale.preference` de l'hôte : prise en charge des 8 langues officielles (`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`). Lit la configuration `locale` renvoyée par `settings.describe()`. La langue est figée au début de chaque session de revue ; les textes du menu de commandes sont mis à jour immédiatement lors du changement de langue, tandis que les descriptions enregistrées sur le serveur sont fixées au chargement du plugin. Si une langue non officielle non prise en charge est explicitement sélectionnée, l'interface et les rapports basculent en anglais comme l'hôte ; sans préférence enregistrée, le backend utilise le chinois par défaut tandis que le menu reflète la langue détectée par le frontend de l'hôte.
 
