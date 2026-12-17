@@ -56,7 +56,8 @@ async function readRecord(s) {
 }
 
 // rc.1：非法路由先创建子 Agent 后失败（confirmed=true，展示实际路由）；rc.2+：启动前校验失败（confirmed=false，展示未确认 + 宿主原错误）。
-async function assertRouteFailure(t, s, result, hostError, confirmedRoute) {
+// hostError 只用于 confirmed=false 分支（当前宿主 rc.3 启动前校验失败），两分支各覆盖一套断言。
+async function assertRouteFailure(s, result, hostError, confirmedRoute) {
   assert.equal(result.result.kind, 'error');
   assert.equal(s.requests.length, 0);
   const record = await readRecord(s);
@@ -803,28 +804,22 @@ test('路由变化且未显式配置 effort 时不发送 reasoningEffort，由�
   assert.deepEqual(specs[0].agentOptions, { provider: 'offline-review', model: 'route-test-model' });
 });
 
-test('未知 Provider 错误原样透传且不自动回退父模型', async t => {
+test('审查路由失败保留宿主错误且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewProvider: 'missing-provider', reviewModel: 'route-model' });
   const result = await s.run('/review');
-  await assertRouteFailure(t, s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
-});
-
-test('启动前失败展示未确认并保留原错误文本', async t => {
-  const s = await setup(t, empty, { reviewProvider: 'missing-provider', reviewModel: 'route-model' });
-  const result = await s.run('/review');
-  await assertRouteFailure(t, s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
+  await assertRouteFailure(s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
 });
 
 test('未知模型错误原样透传且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewModel: 'ghost-model', rejectModel: 'ghost-model' });
   const result = await s.run('/review');
-  await assertRouteFailure(t, s, result, /unknown model "ghost-model"/, { confirmed: true, provider: 'offline-review', model: 'ghost-model' });
+  await assertRouteFailure(s, result, /unknown model "ghost-model"/, { confirmed: true, provider: 'offline-review', model: 'ghost-model' });
 });
 
 test('不支持 reasoning effort 的宿主原错误原样透传且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewModel: 'effort-model', reviewReasoningEffort: 'high' });
   const result = await s.run('/review');
-  await assertRouteFailure(t, s, result, /does not support reasoning effort "high"/, { confirmed: true, provider: 'offline-review', model: 'effort-model', reasoningEffort: 'high' });
+  await assertRouteFailure(s, result, /does not support reasoning effort "high"/, { confirmed: true, provider: 'offline-review', model: 'effort-model', reasoningEffort: 'high' });
 });
 
 test('路由确定后未完成仍保留实际路由与 effort', async () => {
