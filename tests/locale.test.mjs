@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readHostLocale, resolveHostLocale, translate, outputLanguage } from '../lib/i18n.js';
+import { renderOutcome } from '../lib/index.js';
 
 const ctx = settings => ({ get: name => name === 'settings' ? settings : undefined });
 
@@ -44,20 +45,35 @@ test('路由配置错误文案覆盖 8 种官方语言', () => {
 
 test('审查路由与 effort 文案覆盖 8 种官方语言', () => {
   const expected = {
-    zh: ['审查路由：', '有效 effort：', '未确认', '默认'],
-    en: ['Review route: ', 'Effective effort: ', 'Unconfirmed', 'Default'],
-    ja: ['レビュールート：', '有効 effort：', '未確認', 'デフォルト'],
-    es: ['Ruta de revisión: ', 'Effort efectivo: ', 'Sin confirmar', 'Predeterminado'],
-    fr: ['Route de revue : ', 'Effort effectif : ', 'Non confirmé', 'Défaut'],
-    de: ['Review-Route: ', 'Effektiver Effort: ', 'Unbestätigt', 'Standard'],
-    ru: ['Маршрут анализа: ', 'Действующий effort: ', 'Не подтверждено', 'По умолчанию'],
-    pt: ['Rota de revisão: ', 'Effort efetivo: ', 'Não confirmado', 'Padrão'],
+    zh: ['审查路由：', '有效 effort：', '未确认', '默认', '未记录'],
+    en: ['Review route: ', 'Effective effort: ', 'Unconfirmed', 'Default', 'Not recorded'],
+    ja: ['レビュールート：', '有効 effort：', '未確認', 'デフォルト', '未記録'],
+    es: ['Ruta de revisión: ', 'Effort efectivo: ', 'Sin confirmar', 'Predeterminado', 'No registrado'],
+    fr: ['Route de revue : ', 'Effort effectif : ', 'Non confirmé', 'Défaut', 'Non enregistré'],
+    de: ['Review-Route: ', 'Effektiver Effort: ', 'Unbestätigt', 'Standard', 'Nicht erfasst'],
+    ru: ['Маршрут анализа: ', 'Действующий effort: ', 'Не подтверждено', 'По умолчанию', 'Не записано'],
+    pt: ['Rota de revisão: ', 'Effort efetivo: ', 'Não confirmado', 'Padrão', 'Não registrado'],
   };
   for (const [lang, values] of Object.entries(expected)) {
     assert.equal(translate(lang, '审查路由：'), values[0]);
     assert.equal(translate(lang, '有效 effort：'), values[1]);
     assert.equal(translate(lang, '未确认'), values[2]);
     assert.equal(translate(lang, '默认'), values[3]);
+    assert.equal(translate(lang, '未记录'), values[4]);
+  }
+});
+
+test('renderOutcome 保留技术标识且旧记录缺失路由时展示未记录', () => {
+  const withRoute = { id: 'run', status: 'completed-clean', detail: '详情', route: { confirmed: true, provider: 'offline-review', model: 'route-test-model', reasoningEffort: 'high' } };
+  const legacy = { id: 'legacy', status: 'completed-clean', detail: '旧记录详情' };
+  for (const lang of ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
+    const routed = renderOutcome(withRoute, lang);
+    assert.ok(routed.includes('offline-review'), routed);
+    assert.ok(routed.includes('route-test-model'), routed);
+    assert.ok(routed.includes('high'), routed);
+    const legacyText = renderOutcome(legacy, lang);
+    assert.ok(legacyText.includes(translate(lang, '审查路由：') + translate(lang, '未记录')), legacyText);
+    assert.ok(legacyText.includes(translate(lang, '有效 effort：') + translate(lang, '未记录')), legacyText);
   }
 });
 

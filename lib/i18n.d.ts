@@ -82,6 +82,7 @@ declare const en: {
     readonly '\u6709\u6548 effort\uFF1A': "Effective effort: ";
     readonly 未确认: "Unconfirmed";
     readonly 默认: "Default";
+    readonly 未记录: "Not recorded";
     readonly 报告写入及临时文件清理失败: "Report write and temporary file cleanup failed";
 };
 export type MessageKey = keyof typeof en;

@@ -87,7 +87,7 @@ const en = {
   '审查记录损坏。': 'Review record is corrupted.',
   '报告格式不匹配。': 'Report format does not match.',
   '自定义审查要求不能为空。': 'Custom review instructions cannot be empty.',
-  '审查路由：': 'Review route: ', '有效 effort：': 'Effective effort: ', '未确认': 'Unconfirmed', '默认': 'Default',
+  '审查路由：': 'Review route: ', '有效 effort：': 'Effective effort: ', '未确认': 'Unconfirmed', '默认': 'Default', '未记录': 'Not recorded',
   '报告写入及临时文件清理失败': 'Report write and temporary file cleanup failed',
 } as const;
 
@@ -137,7 +137,7 @@ const ja: Record<MessageKey, string> = {
   '审查记录损坏。': 'レビュー記録が破損しています。',
   '报告格式不匹配。': 'レポート形式が一致しません。',
   '自定义审查要求不能为空。': 'カスタムレビュー指示を空にすることはできません。',
-  '审查路由：': 'レビュールート：', '有效 effort：': '有効 effort：', '未确认': '未確認', '默认': 'デフォルト',
+  '审查路由：': 'レビュールート：', '有效 effort：': '有効 effort：', '未确认': '未確認', '默认': 'デフォルト', '未记录': '未記録',
   '报告写入及临时文件清理失败': 'レポートの書き込みおよび一時ファイルのクリーンアップに失敗しました',
 };
 
@@ -185,7 +185,7 @@ const es: Record<MessageKey, string> = {
   '审查记录损坏。': 'El registro de revisión está dañado.',
   '报告格式不匹配。': 'El formato del informe no coincide.',
   '自定义审查要求不能为空。': 'Las instrucciones personalizadas de revisión no pueden estar vacías.',
-  '审查路由：': 'Ruta de revisión: ', '有效 effort：': 'Effort efectivo: ', '未确认': 'Sin confirmar', '默认': 'Predeterminado',
+  '审查路由：': 'Ruta de revisión: ', '有效 effort：': 'Effort efectivo: ', '未确认': 'Sin confirmar', '默认': 'Predeterminado', '未记录': 'No registrado',
   '报告写入及临时文件清理失败': 'Error al escribir el informe y limpiar los archivos temporales',
 };
 
@@ -233,7 +233,7 @@ const fr: Record<MessageKey, string> = {
   '审查记录损坏。': 'L\'enregistrement de revue est corrompu.',
   '报告格式不匹配。': 'Le format du rapport ne correspond pas.',
   '自定义审查要求不能为空。': 'Les instructions personnalisées de revue ne peuvent pas être vides.',
-  '审查路由：': 'Route de revue : ', '有效 effort：': 'Effort effectif : ', '未确认': 'Non confirmé', '默认': 'Défaut',
+  '审查路由：': 'Route de revue : ', '有效 effort：': 'Effort effectif : ', '未确认': 'Non confirmé', '默认': 'Défaut', '未记录': 'Non enregistré',
   '报告写入及临时文件清理失败': 'Échec de l\'écriture du rapport et du nettoyage des fichiers temporaires',
 };
 
@@ -281,7 +281,7 @@ const de: Record<MessageKey, string> = {
   '审查记录损坏。': 'Review-Datensatz ist beschädigt.',
   '报告格式不匹配。': 'Berichtsformat stimmt nicht überein.',
   '自定义审查要求不能为空。': 'Benutzerdefinierte Review-Anweisungen dürfen nicht leer sein.',
-  '审查路由：': 'Review-Route: ', '有效 effort：': 'Effektiver Effort: ', '未确认': 'Unbestätigt', '默认': 'Standard',
+  '审查路由：': 'Review-Route: ', '有效 effort：': 'Effektiver Effort: ', '未确认': 'Unbestätigt', '默认': 'Standard', '未记录': 'Nicht erfasst',
   '报告写入及临时文件清理失败': 'Fehler beim Schreiben des Berichts und Bereinigen temporärer Dateien',
 };
 
@@ -329,7 +329,7 @@ const ru: Record<MessageKey, string> = {
   '审查记录损坏。': 'Запись анализа повреждена.',
   '报告格式不匹配。': 'Формат отчета не соответствует.',
   '自定义审查要求不能为空。': 'Пользовательские инструкции анализа не могут быть пустыми.',
-  '审查路由：': 'Маршрут анализа: ', '有效 effort：': 'Действующий effort: ', '未确认': 'Не подтверждено', '默认': 'По умолчанию',
+  '审查路由：': 'Маршрут анализа: ', '有效 effort：': 'Действующий effort: ', '未确认': 'Не подтверждено', '默认': 'По умолчанию', '未记录': 'Не записано',
   '报告写入及临时文件清理失败': 'Сбой записи отчета и очистки временных файлов',
 };
 
@@ -377,7 +377,7 @@ const pt: Record<MessageKey, string> = {
   '审查记录损坏。': 'O registro de revisão está corrompido.',
   '报告格式不匹配。': 'O formato do relatório não coincide.',
   '自定义审查要求不能为空。': 'As instruções personalizadas de revisão não podem estar vazias.',
-  '审查路由：': 'Rota de revisão: ', '有效 effort：': 'Effort efetivo: ', '未确认': 'Não confirmado', '默认': 'Padrão',
+  '审查路由：': 'Rota de revisão: ', '有效 effort：': 'Effort efetivo: ', '未确认': 'Não confirmado', '默认': 'Padrão', '未记录': 'Não registrado',
   '报告写入及临时文件清理失败': 'Falha ao gravar o relatório e limpar os arquivos temporários',
 };
 

@@ -529,6 +529,49 @@ test('磁盘日志 JSON 往返后新 Agent 能恢复结构化报告', async t =>
     assert.match(result.result.text, /完成 · 零发现/);
   } finally { await restored.dispose(); await restarted.fiber.dispose(); }
 });
+test('/review-status 旧版 finished 记录缺失 route 展示未记录且不改写磁盘', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'current-model', reviewReasoningEffort: 'high' });
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  const legacyRecord = { version: 1, state: 'finished', result: { id: 'legacy-run', status: 'completed-clean', detail: '旧版报告详情' } };
+  await new Journal(s.journalDirectory).write(s.parent.id, legacyRecord);
+  const before = await readFile(path, 'utf8');
+  const status = await s.run('/review-status');
+  assert.equal(status.result.kind, 'success');
+  assert.match(status.result.text, /审查路由：未记录/);
+  assert.match(status.result.text, /有效 effort：未记录/);
+  assert.doesNotMatch(status.result.text, /current-model/);
+  assert.equal(await readFile(path, 'utf8'), before);
+});
+test('重启后 /review-status 展示历史路由且不受重启配置与父路由影响', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'route-test-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
+  const first = await s.run('/review');
+  assert.equal(first.result.kind, 'success', first.result.text);
+  assert.match(first.result.text, /审查路由：offline-review\/route-test-model/);
+  assert.match(first.result.text, /有效 effort：high/);
+  const file = join(s.root, '.journal.json');
+  s.ctx.on('session/flush', async session => { if (session.id === 'parent') await writeFile(file, JSON.stringify(session.snapshotEvents()), 'utf8'); });
+  await s.ctx.sessions.flush(s.parent.session);
+  const seed = JSON.parse(await readFile(file, 'utf8'));
+  validateStoredEvents(s.parent.session.header, seed);
+  await s.ctx.agents.get('parent').whenIdle();
+  const restarted = new Context();
+  new SessionStore(restarted); if (PersistedSessionDataService) new PersistedSessionDataService(restarted); new SessionProjectionRegistry(restarted); await restarted.plugin(AgentRegistry).await(); new LlmRuntime(restarted);
+  new SystemPrompt(restarted, { includeHarnessIdentity: false }); new ToolRuntime(restarted); installToolExecutor(restarted); new CommandRuntime(restarted); await restarted.plugin(AgentLoop).await();
+  new MemoryWorkingDirectory(restarted);
+  await restarted.plugin(SubagentRuntime, {}).await(); await restarted.plugin(UserQuestionService).await(); await restarted.plugin(ApprovalService, { policy: 'ask' }).await();
+  await restarted.plugin(spawn, { providerName: 'spawn' }).await();
+  await restarted.plugin(plugin, { reportDirectory: s.journalDirectory, reviewProvider: 'offline-review', reviewModel: 'restarted-model', reviewReasoningEffort: 'low' }).await();
+  const restored = await restarted.agents.create({ sessionId: 'parent', seed, meta: { cwd: s.root }, agentOptions: { provider: 'offline-review', model: 'restarted-parent-model', reasoningEffort: 'low' } });
+  try {
+    const status = await restarted.commands.execute(restored.agent, '/review-status', [], new AbortController().signal);
+    assert.equal(status.result.kind, 'success', status.result.text);
+    assert.match(status.result.text, /审查路由：offline-review\/route-test-model/);
+    assert.match(status.result.text, /有效 effort：high/);
+    assert.doesNotMatch(status.result.text, /restarted-model/);
+    assert.doesNotMatch(status.result.text, /restarted-parent-model/);
+    assert.doesNotMatch(status.result.text, /low/);
+  } finally { await restored.dispose(); await restarted.fiber.dispose(); }
+});
 test('最终报告持久化失败与启动失败分别处理', async t => {
   const s = await setup(t);
   let flushes = 0;
