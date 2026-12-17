@@ -44,6 +44,37 @@ if (!dshSession.SessionStore && !PersistedSessionDataService) {
 }
 
 const empty = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+
+// 0.2.2-rc.1 发嵌套 spec.request.agentOptions；rc.2+ 发扁平 spec.agentOptions。
+function flatAgentOptions(spec) {
+  return spec.agentOptions ?? spec.request?.agentOptions;
+}
+
+async function readRecord(s) {
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+
+// rc.1：非法路由先创建子 Agent 后失败（confirmed=true，展示实际路由）；rc.2+：启动前校验失败（confirmed=false，展示未确认 + 宿主原错误）。
+async function assertRouteFailure(t, s, result, hostError, confirmedRoute) {
+  assert.equal(result.result.kind, 'error');
+  assert.equal(s.requests.length, 0);
+  const record = await readRecord(s);
+  assert.equal(record.state, 'finished');
+  if (record.result.route.confirmed) {
+    assert.deepEqual(record.result.route, confirmedRoute);
+    const shown = [confirmedRoute.provider, confirmedRoute.model].filter(Boolean).join('/');
+    assert.match(result.result.text, new RegExp(`审查路由：${shown}`));
+    assert.match(result.result.text, new RegExp(`有效 effort：${confirmedRoute.reasoningEffort ?? '默认'}`));
+    assert.match(result.result.text, /原生子 Agent 未完成：error/);
+  } else {
+    assert.match(result.result.text, hostError);
+    assert.match(result.result.text, /审查路由：未确认/);
+    assert.match(result.result.text, /有效 effort：未确认/);
+    assert.deepEqual(record.result.route, { confirmed: false });
+  }
+}
+
 test('宿主语言控制菜单与模型输出指令，切换后下一次生效且原文不变', async t => {
   const s = await setup(t, empty, { locale: 'en', answer: async request => ({ answers: [{ id: request.questions[0].id, selected: [request.questions[0].options[1].label] }] }) });
   const first = await s.run('/review');
@@ -672,14 +703,14 @@ test('短任务交给原生子 Agent，绝不注入全仓 JSON 或只读快照�
 test('可选审查模型覆盖，默认模型由原生 spawn 继承', async t => {
   const s = await setup(t, empty, { reviewModel: 'review-test-model' });
   await s.run('/review');
-  assert.deepEqual(s.startSpecs[0].agentOptions, { model: 'review-test-model' });
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { model: 'review-test-model' });
   assert.equal(s.requests[0].model, 'review-test-model');
 });
 
 test('审查路由配置全缺省时不传 agentOptions 并继承父模型', async t => {
   const s = await setup(t);
   await s.run('/review');
-  assert.equal(s.startSpecs[0].agentOptions, undefined);
+  assert.equal(flatAgentOptions(s.startSpecs[0]), undefined);
   assert.equal(s.requests[0].provider, 'offline-review');
   assert.equal(s.requests[0].model, 'test');
 });
@@ -700,7 +731,7 @@ test('reviewProvider+reviewModel 映射为 { provider, model } 并跨 Provider �
   const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'route-test-model' });
   const result = await s.run('/review');
   assert.equal(result.result.kind, 'success', result.result.text);
-  assert.deepEqual(s.startSpecs[0].agentOptions, { provider: 'offline-review', model: 'route-test-model' });
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { provider: 'offline-review', model: 'route-test-model' });
   assert.equal(s.requests[0].provider, 'offline-review');
   assert.equal(s.requests[0].model, 'route-test-model');
 });
@@ -709,7 +740,7 @@ test('reviewModel+reviewReasoningEffort 映射为 { model, reasoningEffort }', a
   const s = await setup(t, empty, { reviewModel: 'effort-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
   const result = await s.run('/review');
   assert.equal(result.result.kind, 'success', result.result.text);
-  assert.deepEqual(s.startSpecs[0].agentOptions, { model: 'effort-model', reasoningEffort: 'high' });
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { model: 'effort-model', reasoningEffort: 'high' });
   assert.equal(s.requests[0].provider, 'offline-review');
   assert.equal(s.requests[0].model, 'effort-model');
   assert.equal(s.requests[0].reasoningEffort, 'high');
@@ -722,7 +753,7 @@ test('reviewProvider+reviewModel+reviewReasoningEffort 映射为三项齐全的 
   const s = await setup(t, report, { reviewProvider: 'offline-review', reviewModel: 'full-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
   const result = await s.run('/review');
   assert.equal(result.result.kind, 'success', result.result.text);
-  assert.deepEqual(s.startSpecs[0].agentOptions, { provider: 'offline-review', model: 'full-model', reasoningEffort: 'high' });
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { provider: 'offline-review', model: 'full-model', reasoningEffort: 'high' });
   assert.equal(s.requests[0].provider, 'offline-review');
   assert.equal(s.requests[0].model, 'full-model');
   assert.equal(s.requests[0].reasoningEffort, 'high');
@@ -775,39 +806,25 @@ test('路由变化且未显式配置 effort 时不发送 reasoningEffort，由�
 test('未知 Provider 错误原样透传且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewProvider: 'missing-provider', reviewModel: 'route-model' });
   const result = await s.run('/review');
-  assert.equal(result.result.kind, 'error');
-  assert.match(result.result.text, /no adapter registered for provider "missing-provider"/);
-  assert.equal(s.requests.length, 0);
+  await assertRouteFailure(t, s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
 });
 
 test('启动前失败展示未确认并保留原错误文本', async t => {
   const s = await setup(t, empty, { reviewProvider: 'missing-provider', reviewModel: 'route-model' });
   const result = await s.run('/review');
-  assert.equal(result.result.kind, 'error');
-  assert.match(result.result.text, /no adapter registered for provider "missing-provider"/);
-  assert.match(result.result.text, /审查路由：未确认/);
-  assert.match(result.result.text, /有效 effort：未确认/);
-  assert.equal(s.requests.length, 0);
-  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
-  const record = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(record.state, 'finished');
-  assert.deepEqual(record.result.route, { confirmed: false });
+  await assertRouteFailure(t, s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
 });
 
 test('未知模型错误原样透传且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewModel: 'ghost-model', rejectModel: 'ghost-model' });
   const result = await s.run('/review');
-  assert.equal(result.result.kind, 'error');
-  assert.match(result.result.text, /unknown model "ghost-model"/);
-  assert.equal(s.requests.length, 0);
+  await assertRouteFailure(t, s, result, /unknown model "ghost-model"/, { confirmed: true, provider: 'offline-review', model: 'ghost-model' });
 });
 
 test('不支持 reasoning effort 的宿主原错误原样透传且不自动回退父模型', async t => {
   const s = await setup(t, empty, { reviewModel: 'effort-model', reviewReasoningEffort: 'high' });
   const result = await s.run('/review');
-  assert.equal(result.result.kind, 'error');
-  assert.match(result.result.text, /does not support reasoning effort "high"/);
-  assert.equal(s.requests.length, 0);
+  await assertRouteFailure(t, s, result, /does not support reasoning effort "high"/, { confirmed: true, provider: 'offline-review', model: 'effort-model', reasoningEffort: 'high' });
 });
 
 test('路由确定后未完成仍保留实际路由与 effort', async () => {
