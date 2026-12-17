@@ -18,6 +18,15 @@ export interface ReviewRouteOptions { provider?: string; reasoningEffort?: strin
 // 与 Agency 专家一致：角色由 provider 组合，禁止递归召唤专家，权限由宿主委派。
 const delegatedTools = ['summon_expert', 'summon_experts', 'list_experts', 'list_expert_teams', 'get_expert_team', 'summon_expert_team'];
 
+/** 只保留已定义的路由字段，保证扁平 agentOptions 与 journal 路由展示同构。 */
+function definedRouteFields(fields: { provider?: string; model?: string; reasoningEffort?: string }): { provider?: string; model?: string; reasoningEffort?: string } {
+  return {
+    ...(fields.provider !== undefined ? { provider: fields.provider } : {}),
+    ...(fields.model !== undefined ? { model: fields.model } : {}),
+    ...(fields.reasoningEffort !== undefined ? { reasoningEffort: fields.reasoningEffort } : {}),
+  };
+}
+
 function formatAbortReason(reason: unknown, locale: Locale = 'zh'): string {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   if (reason instanceof Error) {
@@ -116,22 +125,13 @@ export async function runReview(ctx: Context, parent: Agent, target: Target, sig
       throw new Error(t('当前宿主缺少原生子 Agent 启动接口，请升级 DeepSeek Harness 后重试。'));
     }
     const childId = SessionId(randomUUID());
-    const agentOptions = {
-      ...(route.provider !== undefined ? { provider: route.provider } : {}),
-      ...(reviewModel ? { model: reviewModel } : {}),
-      ...(route.reasoningEffort !== undefined ? { reasoningEffort: route.reasoningEffort } : {}),
-    };
+    const agentOptions = definedRouteFields({ provider: route.provider, model: reviewModel || undefined, reasoningEffort: route.reasoningEffort });
     const hasAgentOptions = Object.keys(agentOptions).length > 0;
     const stop = ctx.on('agent/created', ({ agent }) => {
       if (agent.id !== childId) return undefined;
       const options = (agent as unknown as { options?: { provider?: string; model?: string; reasoningEffort?: string } }).options;
       if (options) {
-        outcome.route = {
-          confirmed: true,
-          ...(options.provider !== undefined ? { provider: options.provider } : {}),
-          ...(options.model !== undefined ? { model: options.model } : {}),
-          ...(options.reasoningEffort !== undefined ? { reasoningEffort: options.reasoningEffort } : {}),
-        };
+        outcome.route = { confirmed: true, ...definedRouteFields(options) };
       }
       agent.ctx.systemPrompt.section({
         name: PERSONA_PREFIX_SECTION,
