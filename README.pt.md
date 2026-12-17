@@ -99,8 +99,12 @@ Todo o texto após o comando é interpretado como instrução livre e não como 
 
 | Configuração | Comportamento |
 | --- | --- |
-| `reviewModel` | Modelo de revisão no mesmo provedor; herda a configuração atual caso omitido |
+| `reviewProvider` | Provedor do modelo da rota de revisão; quando definido, deve ser configurado junto com `reviewModel` |
+| `reviewModel` | Modelo da rota de revisão; herda a configuração atual caso omitido |
+| `reviewReasoningEffort` | Esforço de raciocínio da rota de revisão; quando definido, deve ser configurado junto com `reviewModel` |
 | `reportDirectory` | Diretório absoluto de salvamento; padrão `$DSH_HOME/code-review` ou `~/.dsh/code-review` |
+
+Regras de combinação: omitir os três → herdar a configuração atual sem enviar `agentOptions`; somente `reviewModel` → `{ model }`; `reviewProvider`+`reviewModel` → `{ provider, model }`; `reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }`; os três definidos → `{ provider, model, reasoningEffort }`. `reviewProvider` sozinho, `reviewReasoningEffort` sozinho ou `reviewProvider`+`reviewReasoningEffort` sem `reviewModel` lançam erro ao carregar o plugin; qualquer um dos três como string em branco também é rejeitado. Essas configurações apenas mapeiam as opções nativas do subagente do host e continuam usando o backend spawn de `ctx.subagents.startActivation`; nenhum backend de execução ou fallback automático é adicionado. Quando a rota muda sem effort explícito, `reasoningEffort` não é enviado e o host limpa o valor herdado; quando configurado, ele é enviado. Erros do host para provedor desconhecido, modelo desconhecido ou effort não suportado são repassados sem alteração ao relatório de falha, sem fallback automático para o modelo pai.
 
 O idioma segue `locale.preference` do host: compatível com todos os 8 idiomas oficiais (`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`). Lê a entrada de configuração `locale` retornada por `settings.describe()`. O idioma é fixado no início de cada rodada; os textos dos menus na interface entram em vigor imediatamente após a troca de idioma, enquanto as descrições de comandos registradas pelo servidor são fixadas na inicialização do plugin. Se um idioma não oficial não suportado for explicitamente selecionado, a interface e os relatórios recorrem ao inglês, alinhando-se ao host; sem uma preferência salva, o backend usa chinês por padrão enquanto o menu reflete o idioma detectado pelo frontend do host.
 

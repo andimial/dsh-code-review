@@ -99,8 +99,12 @@ Der gesamte Text nach dem Befehl wird als Anweisung übernommen und nicht als CL
 
 | Optionale Einstellung | Verhalten |
 | --- | --- |
-| `reviewModel` | Name des Review-Modells beim selben Anbieter; erbt standardmäßig die aktive Modellkonfiguration |
+| `reviewProvider` | Modellanbieter der Review-Route; muss bei expliziter Angabe zusammen mit `reviewModel` gesetzt werden |
+| `reviewModel` | Modellname der Review-Route; erbt standardmäßig die aktive Modellkonfiguration |
+| `reviewReasoningEffort` | Reasoning-Aufwand der Review-Route; muss bei expliziter Angabe zusammen mit `reviewModel` gesetzt werden |
 | `reportDirectory` | Absoluter Speicherpfad der Berichte; Standard `$DSH_HOME/code-review`, bzw. `~/.dsh/code-review` |
+
+Kombinationsregeln: alle drei weglassen → aktuelle Modellkonfiguration erben, ohne `agentOptions` zu senden; nur `reviewModel` → `{ model }`; `reviewProvider`+`reviewModel` → `{ provider, model }`; `reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }`; alle drei gesetzt → `{ provider, model, reasoningEffort }`. `reviewProvider` allein, `reviewReasoningEffort` allein oder `reviewProvider`+`reviewReasoningEffort` ohne `reviewModel` führt beim Laden des Plugins zu einem Fehler; jede der drei Angaben als reine Leerzeichenkette wird ebenfalls abgelehnt. Die Einstellungen werden nur auf die nativen Sub-Agent-Optionen des Hosts abgebildet und laufen weiter über das spawn-Backend von `ctx.subagents.startActivation`; es wird kein neues Ausführungs-Backend und kein automatisches Fallback ergänzt. Ändert sich die Route ohne expliziten Effort, wird `reasoningEffort` nicht gesendet und der Host löscht den geerbten Wert; bei expliziter Angabe wird er gesendet. Host-Fehler für unbekannte Provider, unbekannte Modelle oder nicht unterstützten Effort werden unverändert an den Fehlbericht durchgereicht, ohne automatisches Zurückfallen auf das Elternmodell.
 
 Die Sprache richtet sich nach `locale.preference` des Hosts: Unterstützt alle 8 offiziellen Sprachen (`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`). Liest den Konfigurationseintrag `locale` aus `settings.describe()`. Die Menütexte der Benutzeroberfläche werden bei einem Sprachwechsel sofort aktualisiert, während serverseitig registrierte Befehlsbeschreibungen beim Laden des Plugins festgelegt werden. Wird eine nicht unterstützte inoffizielle Sprache explizit gewählt, fallen Oberfläche und Berichte auf Englisch zurück (analog zum Host); ohne gespeicherte Einstellung nutzt das Backend standardmäßig Chinesisch, während das Menü die vom Frontend erkannte Sprache anzeigt.
 

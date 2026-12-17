@@ -24,6 +24,24 @@ test('设置缺失或表单读取失败时默认中文', () => {
   assert.equal(readHostLocale(ctx({ describe: () => [{ ns: 'locale', value: {} }] })), 'zh');
 });
 
+test('路由配置错误文案覆盖 8 种官方语言', () => {
+  const expected = {
+    zh: ['reviewProvider 不能为空。', 'reviewReasoningEffort 不能为空。', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。'],
+    en: ['reviewProvider must not be empty.', 'reviewReasoningEffort must not be empty.', 'reviewProvider or reviewReasoningEffort must be configured together with reviewModel.'],
+    ja: ['reviewProvider を空にすることはできません。', 'reviewReasoningEffort を空にすることはできません。', 'reviewProvider または reviewReasoningEffort は reviewModel と同時に設定する必要があります。'],
+    es: ['reviewProvider no puede estar vacío.', 'reviewReasoningEffort no puede estar vacío.', 'reviewProvider o reviewReasoningEffort debe configurarse junto con reviewModel.'],
+    fr: ['reviewProvider ne peut pas être vide.', 'reviewReasoningEffort ne peut pas être vide.', 'reviewProvider ou reviewReasoningEffort doit être configuré avec reviewModel.'],
+    de: ['reviewProvider darf nicht leer sein.', 'reviewReasoningEffort darf nicht leer sein.', 'reviewProvider oder reviewReasoningEffort muss zusammen mit reviewModel konfiguriert werden.'],
+    ru: ['reviewProvider не может быть пустым.', 'reviewReasoningEffort не может быть пустым.', 'reviewProvider или reviewReasoningEffort необходимо настроить вместе с reviewModel.'],
+    pt: ['reviewProvider não pode estar vazio.', 'reviewReasoningEffort não pode estar vazio.', 'reviewProvider ou reviewReasoningEffort deve ser configurado junto com reviewModel.'],
+  };
+  for (const [lang, values] of Object.entries(expected)) {
+    assert.equal(translate(lang, 'reviewProvider 不能为空。'), values[0]);
+    assert.equal(translate(lang, 'reviewReasoningEffort 不能为空。'), values[1]);
+    assert.equal(translate(lang, 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。'), values[2]);
+  }
+});
+
 test('全量覆盖 8 种官方语言的解析、词条翻译与提示词指令', () => {
   const languages = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'];
   const expectedLabels = {
