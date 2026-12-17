@@ -42,6 +42,25 @@ test('路由配置错误文案覆盖 8 种官方语言', () => {
   }
 });
 
+test('审查路由与 effort 文案覆盖 8 种官方语言', () => {
+  const expected = {
+    zh: ['审查路由：', '有效 effort：', '未确认', '默认'],
+    en: ['Review route: ', 'Effective effort: ', 'Unconfirmed', 'Default'],
+    ja: ['レビュールート：', '有効 effort：', '未確認', 'デフォルト'],
+    es: ['Ruta de revisión: ', 'Effort efectivo: ', 'Sin confirmar', 'Predeterminado'],
+    fr: ['Route de revue : ', 'Effort effectif : ', 'Non confirmé', 'Défaut'],
+    de: ['Review-Route: ', 'Effektiver Effort: ', 'Unbestätigt', 'Standard'],
+    ru: ['Маршрут анализа: ', 'Действующий effort: ', 'Не подтверждено', 'По умолчанию'],
+    pt: ['Rota de revisão: ', 'Effort efetivo: ', 'Não confirmado', 'Padrão'],
+  };
+  for (const [lang, values] of Object.entries(expected)) {
+    assert.equal(translate(lang, '审查路由：'), values[0]);
+    assert.equal(translate(lang, '有效 effort：'), values[1]);
+    assert.equal(translate(lang, '未确认'), values[2]);
+    assert.equal(translate(lang, '默认'), values[3]);
+  }
+});
+
 test('全量覆盖 8 种官方语言的解析、词条翻译与提示词指令', () => {
   const languages = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'];
   const expectedLabels = {

@@ -4,6 +4,12 @@ import type { Agent } from '@deepseek-ai/dsh-agent';
 import { type Target } from './request.js';
 import { type Report } from './report.js';
 export type Status = 'no-changes' | 'completed-clean' | 'completed-findings' | 'completed-text' | 'partial' | 'failed' | 'interrupted' | 'invalid-output' | 'stale';
+export interface ReviewRoute {
+    confirmed: boolean;
+    provider?: string;
+    model?: string;
+    reasoningEffort?: string;
+}
 export interface Outcome {
     id: string;
     status: Status;
@@ -13,6 +19,7 @@ export interface Outcome {
     target?: string;
     report?: Report;
     raw?: string;
+    route?: ReviewRoute;
 }
 /** 审查路由配置：provider 与 reasoningEffort 只随显式配置发送；model 走既有 reviewModel 参数以保持调用兼容。 */
 export interface ReviewRouteOptions {
