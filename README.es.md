@@ -99,8 +99,12 @@ Todo el texto que sigue al comando se considera una instrucción personalizada y
 
 | Configuración opcional | Comportamiento |
 | --- | --- |
-| `reviewModel` | Nombre del modelo de revisión bajo el mismo proveedor; por defecto hereda la configuración del modelo actual |
-| `reportDirectory` | Ruta absoluta para almacenar informes; por defecto `$DSH_HOME/code-review`, o `~/.dsh/code-review` si DSH_HOME no está definido |
+| `reviewProvider` | Proveedor del modelo de la ruta de revisión; debe configurarse junto con `reviewModel` |
+| `reviewModel` | Nombre del modelo de la ruta de revisión; hereda la configuración actual si se omite |
+| `reviewReasoningEffort` | Esfuerzo de razonamiento de la ruta de revisión; debe configurarse junto con `reviewModel` |
+| `reportDirectory` | Ruta absoluta para guardar informes; por defecto `$DSH_HOME/code-review`, o `~/.dsh/code-review` si DSH_HOME no está definido |
+
+Reglas de combinación: omitir los tres → heredar la configuración actual sin enviar `agentOptions`; solo `reviewModel` → `{ model }`; `reviewProvider`+`reviewModel` → `{ provider, model }`; `reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }`; los tres → `{ provider, model, reasoningEffort }`. `reviewProvider` solo, `reviewReasoningEffort` solo, o `reviewProvider`+`reviewReasoningEffort` sin `reviewModel` lanzan un error al cargar el plugin; cualquiera de los tres con una cadena en blanco también se rechaza. Estos ajustes solo se asignan a las opciones nativas del subagente del host y siguen usando el backend spawn de `ctx.subagents.startActivation`; no se añaden backends de ejecución ni fallback automático. Si la ruta cambia sin effort explícito, no se envía `reasoningEffort` y el host limpia el valor heredado; se envía cuando está configurado. Los errores del host por proveedor desconocido, modelo desconocido o effort no soportado se transmiten tal cual al informe de fallo, sin volver automáticamente al modelo padre.
 
 El idioma sigue la preferencia del host `locale.preference`: compatible con los 8 idiomas oficiales (`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`). Lee la entrada de configuración `locale` devuelta por `settings.describe()`. El idioma se fija al inicio de cada ronda y se leen nuevas configuraciones en la siguiente. Los textos de los menús en la interfaz entran en vigor inmediatamente al cambiar el idioma, mientras que las descripciones de comandos registradas por el servidor se fijan al cargar el plugin. Si se selecciona explícitamente un idioma no oficial no compatible, la interfaz y los informes recurren al inglés alineándose con el host; sin una preferencia guardada, el backend utiliza chino por defecto mientras que el menú de comandos refleja el idioma detectado por el frontend del host.
 

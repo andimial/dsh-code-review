@@ -4,6 +4,12 @@ import type { Agent } from '@deepseek-ai/dsh-agent';
 import { type Target } from './request.js';
 import { type Report } from './report.js';
 export type Status = 'no-changes' | 'completed-clean' | 'completed-findings' | 'completed-text' | 'partial' | 'failed' | 'interrupted' | 'invalid-output' | 'stale';
+export interface ReviewRoute {
+    confirmed: boolean;
+    provider?: string;
+    model?: string;
+    reasoningEffort?: string;
+}
 export interface Outcome {
     id: string;
     status: Status;
@@ -13,9 +19,15 @@ export interface Outcome {
     target?: string;
     report?: Report;
     raw?: string;
+    route?: ReviewRoute;
+}
+/** 审查路由配置：provider 与 reasoningEffort 只随显式配置发送；model 走既有 reviewModel 参数以保持调用兼容。 */
+export interface ReviewRouteOptions {
+    provider?: string;
+    reasoningEffort?: string;
 }
 /**
  * 原生 spawn 独立历史；只发送短任务，Git 和代码检查由子 Agent 自行完成。
  * 角色与工具过滤在子 Agent `agent/created` 时恢复；适配 0.2.2-rc.1 嵌套与 0.2.2-rc.2+ 扁平激活入参。
  */
-export declare function runReview(ctx: Context, parent: Agent, target: Target, signal: AbortSignal, timeoutMs?: number, reviewModel?: string, locale?: Locale): Promise<Outcome>;
+export declare function runReview(ctx: Context, parent: Agent, target: Target, signal: AbortSignal, timeoutMs?: number, reviewModel?: string, locale?: Locale, route?: ReviewRouteOptions): Promise<Outcome>;

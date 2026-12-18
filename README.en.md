@@ -99,8 +99,12 @@ All text after the command is treated as custom instructions, not CLI flags. `--
 
 | Optional setting | Behavior |
 | --- | --- |
-| `reviewModel` | Review model within the same provider; otherwise inherits the current model configuration |
+| `reviewProvider` | Model provider for the review route; must be paired with `reviewModel` when set |
+| `reviewModel` | Model name for the review route; inherits the current model configuration when omitted |
+| `reviewReasoningEffort` | Reasoning effort for the review route; must be paired with `reviewModel` when set |
 | `reportDirectory` | Absolute report directory; defaults to `$DSH_HOME/code-review`, or `~/.dsh/code-review` when DSH_HOME is unset |
+
+Combination rules: all three omitted → inherit the current model configuration without sending `agentOptions`; only `reviewModel` → `{ model }`; `reviewProvider`+`reviewModel` → `{ provider, model }`; `reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }`; all three set → `{ provider, model, reasoningEffort }`. `reviewProvider` alone, `reviewReasoningEffort` alone, or `reviewProvider`+`reviewReasoningEffort` without `reviewModel` throws at plugin load; any of the three set to a blank string is also rejected. These settings map only to the host's native subagent options and continue through the spawn backend of `ctx.subagents.startActivation`; no new execution backend or automatic fallback is added. When the route changes without an explicit effort, `reasoningEffort` is not sent and the host clears the inherited value; it is sent when configured. Host errors for unknown providers, unknown models, or unsupported effort pass through verbatim to the failure report, with no automatic fallback to the parent model.
 
 Language follows the host's `locale.preference`: supports all 8 official host languages (`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`). It reads the `locale` profile entry returned by `settings.describe()`. Each review captures the locale at its start; the next review reads updated settings. Slash menu labels update immediately upon language changes; command catalog descriptions registered on the server are resolved when the plugin loads. If an unsupported non-official language is explicitly selected, interface copy and reports fall back to English matching the host; without a saved preference, the backend defaults to Chinese while the slash menu reflects the host frontend's detected language.
 

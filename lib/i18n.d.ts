@@ -68,6 +68,9 @@ declare const en: {
     readonly '\u5BBF\u4E3B\u672A\u914D\u7F6E\u4F1A\u8BDD\u6301\u4E45\u5316\u540E\u7AEF\uFF1B\u7ED3\u6784\u5316\u62A5\u544A\u5DF2\u72EC\u7ACB\u4FDD\u5B58\u3002': "The host has no session persistence backend; the structured report was saved separately.";
     readonly 'reportDirectory \u5FC5\u987B\u4E3A\u7EDD\u5BF9\u8DEF\u5F84\u3002': "reportDirectory must be an absolute path.";
     readonly 'reviewModel \u4E0D\u80FD\u4E3A\u7A7A\u3002': "reviewModel must not be empty.";
+    readonly 'reviewProvider \u4E0D\u80FD\u4E3A\u7A7A\u3002': "reviewProvider must not be empty.";
+    readonly 'reviewReasoningEffort \u4E0D\u80FD\u4E3A\u7A7A\u3002': "reviewReasoningEffort must not be empty.";
+    readonly 'reviewProvider \u6216 reviewReasoningEffort \u5FC5\u987B\u4E0E reviewModel \u540C\u65F6\u914D\u7F6E\u3002': "reviewProvider or reviewReasoningEffort must be configured together with reviewModel.";
     readonly '\uFF08\u57FA\u7EBF\uFF09': " (base)";
     readonly '\u8BC1\u636E\uFF1A': "Evidence: ";
     readonly '\u672A\u8986\u76D6\uFF1A': "Not covered: ";
@@ -75,6 +78,11 @@ declare const en: {
     readonly '\u5BA1\u67E5\u8BB0\u5F55\u635F\u574F\u3002': "Review record is corrupted.";
     readonly '\u62A5\u544A\u683C\u5F0F\u4E0D\u5339\u914D\u3002': "Report format does not match.";
     readonly '\u81EA\u5B9A\u4E49\u5BA1\u67E5\u8981\u6C42\u4E0D\u80FD\u4E3A\u7A7A\u3002': "Custom review instructions cannot be empty.";
+    readonly '\u5BA1\u67E5\u8DEF\u7531\uFF1A': "Review route: ";
+    readonly '\u6709\u6548 effort\uFF1A': "Effective effort: ";
+    readonly 未确认: "Unconfirmed";
+    readonly 默认: "Default";
+    readonly 未记录: "Not recorded";
     readonly 报告写入及临时文件清理失败: "Report write and temporary file cleanup failed";
 };
 export type MessageKey = keyof typeof en;

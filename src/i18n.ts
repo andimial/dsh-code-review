@@ -81,12 +81,13 @@ const en = {
   '审查启动记录持久化失败：': 'Failed to persist the review start record: ', '；未调用子模型。': '; the review model was not called.',
   '报告持久化失败：': 'Failed to persist the report: ', '；不能确认重启后可恢复。': '; recovery after restart cannot be confirmed.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'The host has no session persistence backend; the structured report was saved separately.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory must be an absolute path.', 'reviewModel 不能为空。': 'reviewModel must not be empty.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory must be an absolute path.', 'reviewModel 不能为空。': 'reviewModel must not be empty.', 'reviewProvider 不能为空。': 'reviewProvider must not be empty.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort must not be empty.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider or reviewReasoningEffort must be configured together with reviewModel.',
   '（基线）': ' (base)', '证据：': 'Evidence: ', '未覆盖：': 'Not covered: ',
   '审查记录格式不受支持。': 'Review record format is not supported.',
   '审查记录损坏。': 'Review record is corrupted.',
   '报告格式不匹配。': 'Report format does not match.',
   '自定义审查要求不能为空。': 'Custom review instructions cannot be empty.',
+  '审查路由：': 'Review route: ', '有效 effort：': 'Effective effort: ', '未确认': 'Unconfirmed', '默认': 'Default', '未记录': 'Not recorded',
   '报告写入及临时文件清理失败': 'Report write and temporary file cleanup failed',
 } as const;
 
@@ -130,12 +131,13 @@ const ja: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'レビュー開始記録の保存に失敗しました：', '；未调用子模型。': '；サブモデルは呼び出されていません。',
   '报告持久化失败：': 'レポートの保存に失敗しました：', '；不能确认重启后可恢复。': '；再起動後の回復は保証されません。',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'ホストにセッション永続化バックエンドが設定されていません。構造化レポートは個別に保存されました。',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory は絶対パスである必要があります。', 'reviewModel 不能为空。': 'reviewModel を空にすることはできません。',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory は絶対パスである必要があります。', 'reviewModel 不能为空。': 'reviewModel を空にすることはできません。', 'reviewProvider 不能为空。': 'reviewProvider を空にすることはできません。', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort を空にすることはできません。', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider または reviewReasoningEffort は reviewModel と同時に設定する必要があります。',
   '（基线）': '（ベース）', '证据：': '証拠：', '未覆盖：': '未カバー：',
   '审查记录格式不受支持。': 'レビュー記録の形式はサポートされていません。',
   '审查记录损坏。': 'レビュー記録が破損しています。',
   '报告格式不匹配。': 'レポート形式が一致しません。',
   '自定义审查要求不能为空。': 'カスタムレビュー指示を空にすることはできません。',
+  '审查路由：': 'レビュールート：', '有效 effort：': '有効 effort：', '未确认': '未確認', '默认': 'デフォルト', '未记录': '未記録',
   '报告写入及临时文件清理失败': 'レポートの書き込みおよび一時ファイルのクリーンアップに失敗しました',
 };
 
@@ -177,12 +179,13 @@ const es: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'Error al guardar el registro de inicio de la revisión: ', '；未调用子模型。': '; no se llamó al modelo secundario.',
   '报告持久化失败：': 'Error al guardar el informe: ', '；不能确认重启后可恢复。': '; no se puede confirmar la recuperación tras reiniciar.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'El host no configuró persistencia de sesión; el informe se guardó de forma independiente.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory debe ser una ruta absoluta.', 'reviewModel 不能为空。': 'reviewModel no puede estar vacío.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory debe ser una ruta absoluta.', 'reviewModel 不能为空。': 'reviewModel no puede estar vacío.', 'reviewProvider 不能为空。': 'reviewProvider no puede estar vacío.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort no puede estar vacío.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider o reviewReasoningEffort debe configurarse junto con reviewModel.',
   '（基线）': ' (base)', '证据：': 'Evidencia: ', '未覆盖：': 'No cubierto: ',
   '审查记录格式不受支持。': 'El formato del registro de revisión no es compatible.',
   '审查记录损坏。': 'El registro de revisión está dañado.',
   '报告格式不匹配。': 'El formato del informe no coincide.',
   '自定义审查要求不能为空。': 'Las instrucciones personalizadas de revisión no pueden estar vacías.',
+  '审查路由：': 'Ruta de revisión: ', '有效 effort：': 'Effort efectivo: ', '未确认': 'Sin confirmar', '默认': 'Predeterminado', '未记录': 'No registrado',
   '报告写入及临时文件清理失败': 'Error al escribir el informe y limpiar los archivos temporales',
 };
 
@@ -224,12 +227,13 @@ const fr: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'Échec de l\'enregistrement du début de revue : ', '；未调用子模型。': ' ; le sous-modèle n\'a pas été appelé.',
   '报告持久化失败：': 'Échec de l\'enregistrement du rapport : ', '；不能确认重启后可恢复。': ' ; la récupération après redémarrage ne peut être confirmée.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'L\'hôte n\'a pas de backend de persistance ; le rapport a été enregistré séparément.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory doit être un chemin absolu.', 'reviewModel 不能为空。': 'reviewModel ne peut pas être vide.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory doit être un chemin absolu.', 'reviewModel 不能为空。': 'reviewModel ne peut pas être vide.', 'reviewProvider 不能为空。': 'reviewProvider ne peut pas être vide.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort ne peut pas être vide.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider ou reviewReasoningEffort doit être configuré avec reviewModel.',
   '（基线）': ' (base)', '证据：': 'Preuve : ', '未覆盖：': 'Non couvert : ',
   '审查记录格式不受支持。': 'Le format de l\'enregistrement de revue n\'est pas pris en charge.',
   '审查记录损坏。': 'L\'enregistrement de revue est corrompu.',
   '报告格式不匹配。': 'Le format du rapport ne correspond pas.',
   '自定义审查要求不能为空。': 'Les instructions personnalisées de revue ne peuvent pas être vides.',
+  '审查路由：': 'Route de revue : ', '有效 effort：': 'Effort effectif : ', '未确认': 'Non confirmé', '默认': 'Défaut', '未记录': 'Non enregistré',
   '报告写入及临时文件清理失败': 'Échec de l\'écriture du rapport et du nettoyage des fichiers temporaires',
 };
 
@@ -271,12 +275,13 @@ const de: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'Fehler beim Speichern des Review-Startdatensatzes: ', '；未调用子模型。': '; das Sub-Modell wurde nicht aufgerufen.',
   '报告持久化失败：': 'Fehler beim Speichern des Berichts: ', '；不能确认重启后可恢复。': '; Wiederherstellung nach Neustart kann nicht garantiert werden.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'Host hat kein Persistenz-Backend konfiguriert; strukturierter Bericht wurde separat gespeichert.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory muss ein absoluter Pfad sein.', 'reviewModel 不能为空。': 'reviewModel darf nicht leer sein.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory muss ein absoluter Pfad sein.', 'reviewModel 不能为空。': 'reviewModel darf nicht leer sein.', 'reviewProvider 不能为空。': 'reviewProvider darf nicht leer sein.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort darf nicht leer sein.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider oder reviewReasoningEffort muss zusammen mit reviewModel konfiguriert werden.',
   '（基线）': ' (Basis)', '证据：': 'Beweis: ', '未覆盖：': 'Nicht abgedeckt: ',
   '审查记录格式不受支持。': 'Format des Review-Datensatzes wird nicht unterstützt.',
   '审查记录损坏。': 'Review-Datensatz ist beschädigt.',
   '报告格式不匹配。': 'Berichtsformat stimmt nicht überein.',
   '自定义审查要求不能为空。': 'Benutzerdefinierte Review-Anweisungen dürfen nicht leer sein.',
+  '审查路由：': 'Review-Route: ', '有效 effort：': 'Effektiver Effort: ', '未确认': 'Unbestätigt', '默认': 'Standard', '未记录': 'Nicht erfasst',
   '报告写入及临时文件清理失败': 'Fehler beim Schreiben des Berichts und Bereinigen temporärer Dateien',
 };
 
@@ -318,12 +323,13 @@ const ru: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'Не удалось сохранить запись о запуске анализа: ', '；未调用子模型。': '; субмодель не вызывалась.',
   '报告持久化失败：': 'Не удалось сохранить отчет: ', '；不能确认重启后可恢复。': '; восстановление после перезапуска не гарантируется.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'Хост не настроил персистентность сессий; структурированный отчет сохранен отдельно.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory должен быть абсолютным путем.', 'reviewModel 不能为空。': 'reviewModel не может быть пустым.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory должен быть абсолютным путем.', 'reviewModel 不能为空。': 'reviewModel не может быть пустым.', 'reviewProvider 不能为空。': 'reviewProvider не может быть пустым.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort не может быть пустым.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider или reviewReasoningEffort необходимо настроить вместе с reviewModel.',
   '（基线）': ' (база)', '证据：': 'Свидетельство: ', '未覆盖：': 'Не охвачено: ',
   '审查记录格式不受支持。': 'Формат записи анализа не поддерживается.',
   '审查记录损坏。': 'Запись анализа повреждена.',
   '报告格式不匹配。': 'Формат отчета не соответствует.',
   '自定义审查要求不能为空。': 'Пользовательские инструкции анализа не могут быть пустыми.',
+  '审查路由：': 'Маршрут анализа: ', '有效 effort：': 'Действующий effort: ', '未确认': 'Не подтверждено', '默认': 'По умолчанию', '未记录': 'Не записано',
   '报告写入及临时文件清理失败': 'Сбой записи отчета и очистки временных файлов',
 };
 
@@ -365,12 +371,13 @@ const pt: Record<MessageKey, string> = {
   '审查启动记录持久化失败：': 'Falha ao salvar o registro de início da revisão: ', '；未调用子模型。': '; o submodelo não foi chamado.',
   '报告持久化失败：': 'Falha ao salvar o relatório: ', '；不能确认重启后可恢复。': '; a recuperação após reinicialização não pode ser confirmada.',
   '宿主未配置会话持久化后端；结构化报告已独立保存。': 'O host não configurou persistência de sessão; o relatório estruturado foi salvo separadamente.',
-  'reportDirectory 必须为绝对路径。': 'reportDirectory deve ser um caminho absoluto.', 'reviewModel 不能为空。': 'reviewModel não pode estar vazio.',
+  'reportDirectory 必须为绝对路径。': 'reportDirectory deve ser um caminho absoluto.', 'reviewModel 不能为空。': 'reviewModel não pode estar vazio.', 'reviewProvider 不能为空。': 'reviewProvider não pode estar vazio.', 'reviewReasoningEffort 不能为空。': 'reviewReasoningEffort não pode estar vazio.', 'reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置。': 'reviewProvider ou reviewReasoningEffort deve ser configurado junto com reviewModel.',
   '（基线）': ' (base)', '证据：': 'Evidência: ', '未覆盖：': 'Não coberto: ',
   '审查记录格式不受支持。': 'O formato do registro de revisão não é suportado.',
   '审查记录损坏。': 'O registro de revisão está corrompido.',
   '报告格式不匹配。': 'O formato do relatório não coincide.',
   '自定义审查要求不能为空。': 'As instruções personalizadas de revisão não podem estar vazias.',
+  '审查路由：': 'Rota de revisão: ', '有效 effort：': 'Effort efetivo: ', '未确认': 'Não confirmado', '默认': 'Padrão', '未记录': 'Não registrado',
   '报告写入及临时文件清理失败': 'Falha ao gravar o relatório e limpar os arquivos temporários',
 };
 

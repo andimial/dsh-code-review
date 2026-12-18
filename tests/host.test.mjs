@@ -44,6 +44,38 @@ if (!dshSession.SessionStore && !PersistedSessionDataService) {
 }
 
 const empty = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+
+// 0.2.2-rc.1 发嵌套 spec.request.agentOptions；rc.2+ 发扁平 spec.agentOptions。
+function flatAgentOptions(spec) {
+  return spec.agentOptions ?? spec.request?.agentOptions;
+}
+
+async function readRecord(s) {
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+
+// rc.1：非法路由先创建子 Agent 后失败（confirmed=true，展示实际路由）；rc.2+：启动前校验失败（confirmed=false，展示未确认 + 宿主原错误）。
+// hostError 只用于 confirmed=false 分支（当前宿主 rc.3 启动前校验失败），两分支各覆盖一套断言。
+async function assertRouteFailure(s, result, hostError, confirmedRoute) {
+  assert.equal(result.result.kind, 'error');
+  assert.equal(s.requests.length, 0);
+  const record = await readRecord(s);
+  assert.equal(record.state, 'finished');
+  if (record.result.route.confirmed) {
+    assert.deepEqual(record.result.route, confirmedRoute);
+    const shown = [confirmedRoute.provider, confirmedRoute.model].filter(Boolean).join('/');
+    assert.match(result.result.text, new RegExp(`审查路由：${shown}`));
+    assert.match(result.result.text, new RegExp(`有效 effort：${confirmedRoute.reasoningEffort ?? '默认'}`));
+    assert.match(result.result.text, /原生子 Agent 未完成：error/);
+  } else {
+    assert.match(result.result.text, hostError);
+    assert.match(result.result.text, /审查路由：未确认/);
+    assert.match(result.result.text, /有效 effort：未确认/);
+    assert.deepEqual(record.result.route, { confirmed: false });
+  }
+}
+
 test('宿主语言控制菜单与模型输出指令，切换后下一次生效且原文不变', async t => {
   const s = await setup(t, empty, { locale: 'en', answer: async request => ({ answers: [{ id: request.questions[0].id, selected: [request.questions[0].options[1].label] }] }) });
   const first = await s.run('/review');
@@ -107,6 +139,12 @@ async function setup(t, response = empty, opts = {}) {
   await writeFile(join(root, 'a.ts'), 'new\n');
   const requests = [];
   class Offline extends LlmAdapter {
+    async resolveModel(provider, model) {
+      if (opts.rejectModel && model === opts.rejectModel) {
+        throw new Error(opts.rejectModelError ?? `unknown model "${model}"`);
+      }
+      return { provider, id: model, name: model, ...(opts.reasoningEffort ? { reasoning: { defaultEffort: opts.reasoningEffort, efforts: [{ id: opts.reasoningEffort, name: opts.reasoningEffort }] } } : {}) };
+    }
     async *stream(options) {
       const isReviewFollowup = options.messages?.some(m => m.source?.kind === 'michengai-code-review' || JSON.stringify(m).includes('code review report') || JSON.stringify(m).includes('code review did not complete'));
       if (!isReviewFollowup) {
@@ -181,6 +219,11 @@ async function setup(t, response = empty, opts = {}) {
     return { answers: [{ id: request.questions[0].id, selected: ['审查未提交的更改'] }] };
   });
   await ctx.plugin(spawn, { providerName: 'spawn' }).await();
+  const startSpecs = [];
+  const originalStartActivation = ctx.subagents.startActivation?.bind(ctx.subagents);
+  if (typeof originalStartActivation === 'function') {
+    ctx.subagents.startActivation = async spec => { startSpecs.push(spec); return originalStartActivation(spec); };
+  }
   ctx.llm.registerAdapter(['offline-review'], new Offline());
   let executions = 0;
   const tool = name => ({ name, description: '禁止执行的内存夹具', parameters: { type: 'object' },
@@ -209,8 +252,12 @@ async function setup(t, response = empty, opts = {}) {
     }
   });
   const journalDirectory = join(root, '.git', 'review-records');
-  const installed = ctx.plugin(plugin, { reportDirectory: journalDirectory, ...(opts.reviewModel ? { reviewModel: opts.reviewModel } : {}) }); await installed.await();
-  const parent = await ctx.agents.create({ sessionId: 'parent', meta: { cwd: root }, agentOptions: { provider: 'offline-review', model: 'test' } });
+  const pluginConfig = { reportDirectory: journalDirectory };
+  for (const key of ['reviewProvider', 'reviewModel', 'reviewReasoningEffort']) {
+    if (opts[key] !== undefined) pluginConfig[key] = opts[key];
+  }
+  const installed = ctx.plugin(plugin, pluginConfig); await installed.await();
+  const parent = await ctx.agents.create({ sessionId: 'parent', meta: { cwd: root }, agentOptions: { provider: 'offline-review', model: 'test', ...(opts.parentReasoningEffort ? { reasoningEffort: opts.parentReasoningEffort } : {}) } });
   t.after(async () => { await parent.dispose(); await ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }); });
   /** 生产信号：审查结束会把报告或失败说明作为会话消息投递（source 为插件自有 kind）。 */
   const deliveredReview = fromSeq => {
@@ -241,7 +288,7 @@ async function setup(t, response = empty, opts = {}) {
     const match = text?.match?.(/(?:code review report|code review did not complete):\n\n([\s\S]+?)\n\nPresent this/);
     return match === undefined || match === null ? text : match[1];
   };
-  return { root, ctx, parent: parent.agent, installed, requests, questions, journalDirectory, executions: () => executions,
+  return { root, ctx, parent: parent.agent, installed, requests, questions, journalDirectory, startSpecs, executions: () => executions,
     command: input => ctx.commands.execute(parent.agent, input, [], new AbortController().signal),
     waitReview: async () => { await deliveredReview(-1); },
     run: async input => {
@@ -514,6 +561,49 @@ test('磁盘日志 JSON 往返后新 Agent 能恢复结构化报告', async t =>
     assert.match(result.result.text, /完成 · 零发现/);
   } finally { await restored.dispose(); await restarted.fiber.dispose(); }
 });
+test('/review-status 旧版 finished 记录缺失 route 展示未记录且不改写磁盘', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'current-model', reviewReasoningEffort: 'high' });
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  const legacyRecord = { version: 1, state: 'finished', result: { id: 'legacy-run', status: 'completed-clean', detail: '旧版报告详情' } };
+  await new Journal(s.journalDirectory).write(s.parent.id, legacyRecord);
+  const before = await readFile(path, 'utf8');
+  const status = await s.run('/review-status');
+  assert.equal(status.result.kind, 'success');
+  assert.match(status.result.text, /审查路由：未记录/);
+  assert.match(status.result.text, /有效 effort：未记录/);
+  assert.doesNotMatch(status.result.text, /current-model/);
+  assert.equal(await readFile(path, 'utf8'), before);
+});
+test('重启后 /review-status 展示历史路由且不受重启配置与父路由影响', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'route-test-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
+  const first = await s.run('/review');
+  assert.equal(first.result.kind, 'success', first.result.text);
+  assert.match(first.result.text, /审查路由：offline-review\/route-test-model/);
+  assert.match(first.result.text, /有效 effort：high/);
+  const file = join(s.root, '.journal.json');
+  s.ctx.on('session/flush', async session => { if (session.id === 'parent') await writeFile(file, JSON.stringify(session.snapshotEvents()), 'utf8'); });
+  await s.ctx.sessions.flush(s.parent.session);
+  const seed = JSON.parse(await readFile(file, 'utf8'));
+  validateStoredEvents(s.parent.session.header, seed);
+  await s.ctx.agents.get('parent').whenIdle();
+  const restarted = new Context();
+  new SessionStore(restarted); if (PersistedSessionDataService) new PersistedSessionDataService(restarted); new SessionProjectionRegistry(restarted); await restarted.plugin(AgentRegistry).await(); new LlmRuntime(restarted);
+  new SystemPrompt(restarted, { includeHarnessIdentity: false }); new ToolRuntime(restarted); installToolExecutor(restarted); new CommandRuntime(restarted); await restarted.plugin(AgentLoop).await();
+  new MemoryWorkingDirectory(restarted);
+  await restarted.plugin(SubagentRuntime, {}).await(); await restarted.plugin(UserQuestionService).await(); await restarted.plugin(ApprovalService, { policy: 'ask' }).await();
+  await restarted.plugin(spawn, { providerName: 'spawn' }).await();
+  await restarted.plugin(plugin, { reportDirectory: s.journalDirectory, reviewProvider: 'offline-review', reviewModel: 'restarted-model', reviewReasoningEffort: 'low' }).await();
+  const restored = await restarted.agents.create({ sessionId: 'parent', seed, meta: { cwd: s.root }, agentOptions: { provider: 'offline-review', model: 'restarted-parent-model', reasoningEffort: 'low' } });
+  try {
+    const status = await restarted.commands.execute(restored.agent, '/review-status', [], new AbortController().signal);
+    assert.equal(status.result.kind, 'success', status.result.text);
+    assert.match(status.result.text, /审查路由：offline-review\/route-test-model/);
+    assert.match(status.result.text, /有效 effort：high/);
+    assert.doesNotMatch(status.result.text, /restarted-model/);
+    assert.doesNotMatch(status.result.text, /restarted-parent-model/);
+    assert.doesNotMatch(status.result.text, /low/);
+  } finally { await restored.dispose(); await restarted.fiber.dispose(); }
+});
 test('最终报告持久化失败与启动失败分别处理', async t => {
   const s = await setup(t);
   let flushes = 0;
@@ -614,7 +704,172 @@ test('短任务交给原生子 Agent，绝不注入全仓 JSON 或只读快照�
 test('可选审查模型覆盖，默认模型由原生 spawn 继承', async t => {
   const s = await setup(t, empty, { reviewModel: 'review-test-model' });
   await s.run('/review');
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { model: 'review-test-model' });
   assert.equal(s.requests[0].model, 'review-test-model');
+});
+
+test('审查路由配置全缺省时不传 agentOptions 并继承父模型', async t => {
+  const s = await setup(t);
+  await s.run('/review');
+  assert.equal(flatAgentOptions(s.startSpecs[0]), undefined);
+  assert.equal(s.requests[0].provider, 'offline-review');
+  assert.equal(s.requests[0].model, 'test');
+});
+
+test('继承路由展示实际父值并写入 journal 原子记录', async t => {
+  const s = await setup(t);
+  const result = await s.run('/review');
+  assert.equal(result.result.kind, 'success', result.result.text);
+  assert.match(result.result.text, /审查路由：offline-review\/test/);
+  assert.match(result.result.text, /有效 effort：默认/);
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  const record = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(record.state, 'finished');
+  assert.deepEqual(record.result.route, { confirmed: true, provider: 'offline-review', model: 'test' });
+});
+
+test('reviewProvider+reviewModel 映射为 { provider, model } 并跨 Provider 执行', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'route-test-model' });
+  const result = await s.run('/review');
+  assert.equal(result.result.kind, 'success', result.result.text);
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { provider: 'offline-review', model: 'route-test-model' });
+  assert.equal(s.requests[0].provider, 'offline-review');
+  assert.equal(s.requests[0].model, 'route-test-model');
+});
+
+test('reviewModel+reviewReasoningEffort 映射为 { model, reasoningEffort }', async t => {
+  const s = await setup(t, empty, { reviewModel: 'effort-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
+  const result = await s.run('/review');
+  assert.equal(result.result.kind, 'success', result.result.text);
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { model: 'effort-model', reasoningEffort: 'high' });
+  assert.equal(s.requests[0].provider, 'offline-review');
+  assert.equal(s.requests[0].model, 'effort-model');
+  assert.equal(s.requests[0].reasoningEffort, 'high');
+});
+
+test('reviewProvider+reviewModel+reviewReasoningEffort 映射为三项齐全的 agentOptions', async t => {
+  const report = root => JSON.stringify({ findings: [{ title: '[P1] Preserve verbatim', body: 'A concrete finding.', priority: 1, confidence_score: 0.9,
+    code_location: { absolute_file_path: join(root, 'a.ts'), line_range: { start: 1, end: 1 } } }],
+    overall_correctness: 'patch is incorrect', overall_explanation: 'One issue found.', overall_confidence_score: 0.9 });
+  const s = await setup(t, report, { reviewProvider: 'offline-review', reviewModel: 'full-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
+  const result = await s.run('/review');
+  assert.equal(result.result.kind, 'success', result.result.text);
+  assert.deepEqual(flatAgentOptions(s.startSpecs[0]), { provider: 'offline-review', model: 'full-model', reasoningEffort: 'high' });
+  assert.equal(s.requests[0].provider, 'offline-review');
+  assert.equal(s.requests[0].model, 'full-model');
+  assert.equal(s.requests[0].reasoningEffort, 'high');
+  assert.ok(result.result.text.includes(join(s.root, 'a.ts') + ':1–1'));
+  assert.match(result.result.text, /\[P1\] Preserve verbatim/);
+});
+
+test('显式路由与 effort 展示实际值并写入 journal 原子记录', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'offline-review', reviewModel: 'route-test-model', reviewReasoningEffort: 'high', reasoningEffort: 'high' });
+  const result = await s.run('/review');
+  assert.equal(result.result.kind, 'success', result.result.text);
+  assert.match(result.result.text, /审查路由：offline-review\/route-test-model/);
+  assert.match(result.result.text, /有效 effort：high/);
+  const path = join(s.journalDirectory, createHash('sha256').update(s.parent.id).digest('hex') + '.json');
+  const record = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(record.state, 'finished');
+  assert.deepEqual(record.result.route, { confirmed: true, provider: 'offline-review', model: 'route-test-model', reasoningEffort: 'high' });
+});
+
+test('路由变化且未显式配置 effort 时不发送 reasoningEffort，由宿主清除继承值', async () => {
+  const specs = [];
+  const report = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+  const parent = { id: 'parent', session: { header: { cwd: 'D:/review-route-clear-host' } } };
+  const ctx = {
+    get() { return undefined; },
+    on() { return () => {}; },
+    tools: { get() { return undefined; } },
+    subagents: {
+      getProvider(name) {
+        assert.equal(name, 'spawn');
+        return { inheritsParentContext: false, capabilities: {} };
+      },
+      rootOf() { return parent.id; },
+      async startActivation(spec) {
+        specs.push(spec);
+        return {
+          childId: spec.childId,
+          result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: report }] }),
+          async dispose() {},
+        };
+      },
+    },
+  };
+  const outcome = await runReview(ctx, parent, { mode: 'custom', instructions: '检查 effort 清除' }, new AbortController().signal, undefined, 'route-test-model', 'zh', { provider: 'offline-review' });
+  assert.equal(outcome.status, 'completed-clean', outcome.detail);
+  assert.equal(specs.length, 1);
+  assert.deepEqual(specs[0].agentOptions, { provider: 'offline-review', model: 'route-test-model' });
+});
+
+test('审查路由失败保留宿主错误且不自动回退父模型', async t => {
+  const s = await setup(t, empty, { reviewProvider: 'missing-provider', reviewModel: 'route-model' });
+  const result = await s.run('/review');
+  await assertRouteFailure(s, result, /no adapter registered for provider "missing-provider"/, { confirmed: true, provider: 'missing-provider', model: 'route-model' });
+});
+
+test('未知模型错误原样透传且不自动回退父模型', async t => {
+  const s = await setup(t, empty, { reviewModel: 'ghost-model', rejectModel: 'ghost-model' });
+  const result = await s.run('/review');
+  await assertRouteFailure(s, result, /unknown model "ghost-model"/, { confirmed: true, provider: 'offline-review', model: 'ghost-model' });
+});
+
+test('不支持 reasoning effort 的宿主原错误原样透传且不自动回退父模型', async t => {
+  const s = await setup(t, empty, { reviewModel: 'effort-model', reviewReasoningEffort: 'high' });
+  const result = await s.run('/review');
+  await assertRouteFailure(s, result, /does not support reasoning effort "high"/, { confirmed: true, provider: 'offline-review', model: 'effort-model', reasoningEffort: 'high' });
+});
+
+test('路由确定后未完成仍保留实际路由与 effort', async () => {
+  const report = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+  const parent = { id: 'parent', session: { header: { cwd: 'D:/review-route-failure' } } };
+  const created = [];
+  const ctx = {
+    get() { return undefined; },
+    on(event, handler) { if (event === 'agent/created') created.push(handler); return () => {}; },
+    tools: { get() { return undefined; } },
+    subagents: {
+      getProvider() { return { inheritsParentContext: false, capabilities: {} }; },
+      rootOf() { return parent.id; },
+      async startActivation(spec) {
+        const child = { id: spec.childId, options: { provider: 'offline-review', model: 'route-test-model', reasoningEffort: 'high' },
+          ctx: { systemPrompt: { getSectionOrder: () => 0, section() {} }, tools: { restrict() {} } } };
+        for (const handler of created) handler({ agent: child });
+        return { childId: spec.childId, result: Promise.resolve({ stopReason: 'error', output: [], diagnostic: 'fixture failure' }), async dispose() {} };
+      },
+    },
+  };
+  const outcome = await runReview(ctx, parent, { mode: 'custom', instructions: '失败保留路由' }, new AbortController().signal, undefined, 'route-test-model', 'zh', { provider: 'offline-review', reasoningEffort: 'high' });
+  assert.equal(outcome.status, 'failed');
+  assert.match(outcome.detail, /error/);
+  assert.deepEqual(outcome.route, { confirmed: true, provider: 'offline-review', model: 'route-test-model', reasoningEffort: 'high' });
+});
+
+test('Agent 清理失败仍保留已捕获路由', async () => {
+  const report = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+  const parent = { id: 'parent', session: { header: { cwd: 'D:/review-route-cleanup' } } };
+  const created = [];
+  const ctx = {
+    get() { return undefined; },
+    on(event, handler) { if (event === 'agent/created') created.push(handler); return () => {}; },
+    tools: { get() { return undefined; } },
+    subagents: {
+      getProvider() { return { inheritsParentContext: false, capabilities: {} }; },
+      rootOf() { return parent.id; },
+      async startActivation(spec) {
+        const child = { id: spec.childId, options: { provider: 'offline-review', model: 'route-test-model' },
+          ctx: { systemPrompt: { getSectionOrder: () => 0, section() {} }, tools: { restrict() {} } } };
+        for (const handler of created) handler({ agent: child });
+        return { childId: spec.childId, result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: report }] }), async dispose() { throw new Error('dispose boom'); } };
+      },
+    },
+  };
+  const outcome = await runReview(ctx, parent, { mode: 'custom', instructions: '清理失败保留路由' }, new AbortController().signal, undefined, 'route-test-model');
+  assert.equal(outcome.status, 'failed');
+  assert.match(outcome.detail, /Agent 清理失败：/);
+  assert.deepEqual(outcome.route, { confirmed: true, provider: 'offline-review', model: 'route-test-model' });
 });
 
 test('自定义历史要求不会被工作区无变更短路，也不预读仓库内容', async t => {
@@ -676,6 +931,35 @@ test('缺少 rootOf 的 0.2.2-rc.1 宿主继续收到嵌套 request 载荷', asy
   assert.equal(specs[0].request.agentOptions.model, 'nested-act-model');
   assert.equal(specs[0].parent, undefined);
   assert.equal(disposed, true);
+});
+
+test('0.2.2-rc.1 嵌套 request 载荷携带 provider/model/reasoningEffort', async () => {
+  const specs = [];
+  const report = JSON.stringify({ findings: [], overall_correctness: 'patch is correct', overall_explanation: '未发现有证据的新增缺陷', overall_confidence_score: 0.8 });
+  const parent = { id: 'parent', session: { header: { cwd: 'D:/review-rc1-route-host' } } };
+  const ctx = {
+    get() { return undefined; },
+    on() { return () => {}; },
+    tools: { get() { return undefined; } },
+    subagents: {
+      getProvider(name) {
+        assert.equal(name, 'spawn');
+        return { inheritsParentContext: false, capabilities: {} };
+      },
+      async startActivation(spec) {
+        specs.push(spec);
+        return {
+          childId: spec.childId,
+          result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: report }] }),
+          async dispose() {},
+        };
+      },
+    },
+  };
+  const outcome = await runReview(ctx, parent, { mode: 'custom', instructions: '检查嵌套路由载荷' }, new AbortController().signal, undefined, 'nested-act-model', 'zh', { provider: 'rc1-provider', reasoningEffort: 'rc1-effort' });
+  assert.equal(outcome.status, 'completed-clean', outcome.detail);
+  assert.equal(specs.length, 1);
+  assert.deepEqual(specs[0].request.agentOptions, { provider: 'rc1-provider', model: 'nested-act-model', reasoningEffort: 'rc1-effort' });
 });
 
 test('低于支持范围的宿主给出升级提示，不抛裸 TypeError', async () => {
@@ -811,6 +1095,36 @@ test('PTC 根注册表优先通过 tools.registered 过滤委派工具，旧宿�
     );
   }
 });
+
+async function expectApplyError(config, pattern) {
+  const ctx = new Context();
+  try {
+    assert.throws(() => plugin.apply(ctx, config), pattern);
+  } finally {
+    await ctx.fiber?.dispose?.();
+  }
+}
+
+test('reviewProvider/reviewReasoningEffort 缺少 reviewModel 时插件加载失败', async () => {
+  for (const config of [
+    { reviewProvider: 'offline-review' },
+    { reviewReasoningEffort: 'high' },
+    { reviewProvider: 'offline-review', reviewReasoningEffort: 'high' },
+  ]) {
+    await expectApplyError(config, /reviewProvider 或 reviewReasoningEffort 必须与 reviewModel 同时配置/);
+  }
+});
+
+test('路由配置纯空白字符串在插件加载被拒绝', async () => {
+  for (const [config, pattern] of [
+    [{ reviewProvider: '   ' }, /reviewProvider 不能为空/],
+    [{ reviewModel: '   ' }, /reviewModel 不能为空/],
+    [{ reviewReasoningEffort: '   ' }, /reviewReasoningEffort 不能为空/],
+  ]) {
+    await expectApplyError(config, pattern);
+  }
+});
+
 
 test('命令目录提供中英文描述', async t => {
   const zh = await setup(t);

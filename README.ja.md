@@ -99,8 +99,12 @@ dsh --profile web --dump-config
 
 | オプション設定 | 動作 |
 | --- | --- |
-| `reviewModel` | 同一モデルプロバイダー下のレビューモデル名。省略時は現在のモデル設定を継承 |
+| `reviewProvider` | レビュールートのモデルプロバイダー。設定時は `reviewModel` と同時指定が必須 |
+| `reviewModel` | レビュールートのモデル名。省略時は現在のモデル設定を継承 |
+| `reviewReasoningEffort` | レビュールートの推論強度。設定時は `reviewModel` と同時指定が必須 |
 | `reportDirectory` | レポート保存先の絶対パス。デフォルトは `$DSH_HOME/code-review`、DSH_HOME 未設定時は `~/.dsh/code-review` |
+
+3 項目の組み合わせ規則：すべて省略 → 現在のモデル設定を継承し `agentOptions` を送信しない；`reviewModel` のみ → `{ model }`；`reviewProvider`+`reviewModel` → `{ provider, model }`；`reviewModel`+`reviewReasoningEffort` → `{ model, reasoningEffort }`；3 項目すべて設定 → `{ provider, model, reasoningEffort }`。`reviewProvider` 単独、`reviewReasoningEffort` 単独、`reviewModel` を欠く `reviewProvider`+`reviewReasoningEffort` はプラグイン読み込み時にエラーになります。3 項目のいずれかが空白文字列のみの場合も拒否されます。設定はホストのネイティブサブ Agent options にのみマッピングされ、`ctx.subagents.startActivation` の spawn バックエンドを引き続き使用します。実行バックエンドの追加や自動フォールバックは行いません。ルートが変わり effort を明示していない場合は `reasoningEffort` を送信せず、ホストが継承値をクリアします。明示した場合は送信します。未知の Provider、未知のモデル、effort 非対応のホストエラーはそのまま失敗レポートに伝わり、親モデルへの自動フォールバックは行いません。
 
 言語設定はホストの `locale.preference` に従います：全 8 つの公式言語（`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`）に対応しています。`settings.describe()` が返す `locale` 構成項目を読み取ります。各ラウンドの開始時に言語が固定され、次回ラウンドで新しい設定が読み込まれます。スラッシュメニューのテキストは言語切り替え時に即時反映され、サーバーで登録されたコマンドの説明はプラグイン読み込み時に決定されます。設定で非公式の言語が明示的に選択された場合、インターフェースとレポートはホストに合わせて英語にフォールバックします。設定で言語が保存されていない場合、バックエンドはデフォルトで中国語となり、スラッシュメニューはホストの検出言語を反映します。
 

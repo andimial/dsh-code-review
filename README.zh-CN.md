@@ -99,8 +99,12 @@ dsh --profile web --dump-config
 
 | 可选配置 | 行为 |
 | --- | --- |
-| `reviewModel` | 同一模型提供方下的审查模型名称；省略时继承当前模型配置 |
+| `reviewProvider` | 审查路由的模型提供方；显式配置时必须与 `reviewModel` 同时提供 |
+| `reviewModel` | 审查路由的模型名称；省略时继承当前模型配置 |
+| `reviewReasoningEffort` | 审查路由的推理强度；显式配置时必须与 `reviewModel` 同时提供 |
 | `reportDirectory` | 报告存放的绝对路径；默认 `$DSH_HOME/code-review`，未设置 DSH_HOME 时为 `~/.dsh/code-review` |
+
+三项配置组合规则：全部省略→继承当前模型配置，不传 `agentOptions`；仅 `reviewModel`→`{ model }`；`reviewProvider`+`reviewModel`→`{ provider, model }`；`reviewModel`+`reviewReasoningEffort`→`{ model, reasoningEffort }`；三项齐全→`{ provider, model, reasoningEffort }`。`reviewProvider` 单独、`reviewReasoningEffort` 单独、`reviewProvider`+`reviewReasoningEffort` 缺少 `reviewModel` 均在插件加载时抛错；三项任一为纯空白字符串也会被拒绝。配置只映射到宿主原生子 Agent options，仍走 `ctx.subagents.startActivation` 的 spawn 后端；不新增执行后端或自动回退。路由变化且未显式配置 effort 时不发送 `reasoningEffort`，由宿主清除继承值；显式配置时发送。未知 Provider、未知模型、不支持 effort 的宿主原错误原样透传到失败报告，不自动回退父模型。
 
 语言复用宿主 `locale.preference`：支持全部 8 种官方语言（`zh` / `en` / `ja` / `es` / `fr` / `de` / `ru` / `pt`）。读取 `settings.describe()` 返回的 `locale` 配置条目。每轮开始固定语言，下轮读取新设置；斜杠菜单文案随语言切换即时生效，服务端注册的命令描述在插件加载时确定。若在宿主中显式设置了未支持的非官方语言，界面与报告回退使用英文（与宿主对齐）；若未在宿主设置中保存偏好，后端固定默认中文，此时斜杠菜单仍跟随宿主前端界面语言本地化。
 
