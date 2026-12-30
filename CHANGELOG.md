@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.0.27 — 2026-12-29
+
+## 简体中文
+
+- 验证基线升级到 DeepSeek Harness `0.4.0-rc.2`：`/review`、`/review-status`、`/review-cancel` 三个命令、斜杠命令图标与多语言标题、原生范围选择和独立子 Agent 审查链路在该宿主上均正常工作；兼容范围保持 `0.2.2-rc.1` 起、止于 `0.5.0` 代之前。
+- 同步兼容性验证矩阵与多语言说明文档，覆盖 `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 与 `0.4.0-rc.2`。
+
+## English
+
+- Verification baseline moved to DeepSeek Harness `0.4.0-rc.2`: the `/review`, `/review-status`, and `/review-cancel` commands, slash command icons and localized labels, native scope picker, and independent subagent review flow all work on that host; the supported host range remains `0.2.2-rc.1` up to, but not including, `0.5.0`.
+- Updated the compatibility matrix and multi-language README documentation to cover `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-rc.1`, and `0.4.0-rc.2`.
+
+## 1.0.26 — 2026-12-27
+
+## 简体中文
+
+- 验证基线升级到 DeepSeek Harness `0.4.0-rc.1`：`/review`、`/review-status`、`/review-cancel` 三个命令、斜杠命令图标与多语言标题、原生范围选择和独立子 Agent 审查链路在该宿主上均正常工作；兼容范围保持 `0.2.2-rc.1` 起、止于 `0.5.0` 代之前。
+- 适配新版宿主的类型声明边界，避免与其他插件同时加载时产生消息来源类型冲突，保持各受支持代际宿主兼容。
+- 同步兼容性验证矩阵与多语言说明文档，覆盖 `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2` 与 `0.4.0-rc.1`。
+
+## English
+
+- Verification baseline moved to DeepSeek Harness `0.4.0-rc.1`: the `/review`, `/review-status`, and `/review-cancel` commands, slash command icons and localized labels, native scope picker, and independent subagent review flow all work on that host; the supported host range remains `0.2.2-rc.1` up to, but not including, `0.5.0`.
+- Updated host type integration for the new release so message source declarations do not conflict when loaded alongside other plugins, while keeping compatibility across supported host generations.
+- Updated the compatibility matrix and multi-language README documentation to cover `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, and `0.4.0-rc.1`.
+
+## 1.0.25 — 2026-12-26
+
+## 简体中文
+
+- 验证基线升级到 DeepSeek Harness `0.4.0-alpha.2`：`/review`、`/review-status`、`/review-cancel` 三个命令、斜杠命令图标与中文标题、原生范围选择和独立子 Agent 审查链路在该宿主上均正常工作；兼容范围保持 `0.2.2-rc.1` 起、止于 `0.5.0` 代之前。
+- 同步兼容性验证矩阵与多语言说明文档，覆盖 `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.0-alpha.2`。
+
+## English
+
+- Verification baseline moved to DeepSeek Harness `0.4.0-alpha.2`: the `/review`, `/review-status`, and `/review-cancel` commands, slash command icons and localized labels, native scope picker, and independent subagent review flow all work on that host; the supported host range remains `0.2.2-rc.1` up to, but not including, `0.5.0`.
+- Updated the compatibility matrix and multi-language README documentation to cover `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1`, and `0.4.0-alpha.2`.
+
+## 1.0.24 — 2026-12-24
+
+## 简体中文
+
+- 新增对 DeepSeek Harness `0.4.x` 的支持（兼容范围扩展至 `0.2.2-rc.1` 起、止于 `0.5.0` 代之前），并在 `0.3.0-rc.5` 与 `0.4.0-alpha.1` 上完成验证；`/review`、`/review-status`、`/review-cancel` 三个命令、原生范围选择与图标菜单均可正常使用。
+- 适配新版宿主的子代理工具可见性查询方式：当宿主无法确认已注册的工具列表时直接报错停止，避免在权限边界不明的情况下继续发起审查。
+- 同步兼容性验证矩阵与多语言说明文档，覆盖 `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`。
+
+## English
+
+- Added support for DeepSeek Harness `0.4.x` (supported range expanded to `0.2.2-rc.1` up to, but not including, `0.5.0`), verified on `0.3.0-rc.5` and `0.4.0-alpha.1`; the `/review`, `/review-status`, and `/review-cancel` commands, native scope picker, and icon menu all work as expected.
+- Updated delegated tool visibility checks for the new host generation: if the host cannot confirm registered tools, the review stops with an error instead of weakening tool restrictions.
+- Updated the compatibility matrix and multi-language README documentation to cover `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4`, `0.3.0-rc.5`, and `0.4.0-alpha.1`.
+
 ## 1.0.23 — 2026-12-17
 
 ## 简体中文
